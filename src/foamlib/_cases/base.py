@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 from collections.abc import Iterator, Sequence
 from collections.abc import Set as AbstractSet
@@ -6,6 +7,8 @@ from pathlib import Path
 from typing import assert_never, overload, override
 
 from .._files import FoamFieldFile, FoamFile
+
+_SUBDOMAIN_NAME = re.compile(r"processor(0|[1-9][0-9]*)")
 
 
 class FoamCaseBase(Sequence["FoamCaseBase.TimeDirectory"], os.PathLike[str]):
@@ -200,6 +203,24 @@ class FoamCaseBase(Sequence["FoamCaseBase.TimeDirectory"], os.PathLike[str]):
         return ret
 
     @property
+    def subdomains(self) -> Sequence["Subdomain"]:
+        """
+        The subdomains of a decomposed case (its ``processorN`` directories), sorted by number.
+
+        Each subdomain is a case of its own, e.g. ``case.subdomains[0][-1]["U"]`` is the
+        field ``U`` at the latest time of the first subdomain, and has a ``number`` (``N``
+        in ``processorN``). Empty if the case has not been decomposed (or was decomposed
+        in the collated format).
+        """
+        subdomains = [
+            Subdomain(p)
+            for p in self.path.iterdir()
+            if _SUBDOMAIN_NAME.fullmatch(p.name) and p.is_dir()
+        ]
+        subdomains.sort(key=lambda s: s.number)
+        return subdomains
+
+    @property
     def _nsubdomains(self) -> int | None:
         try:
             ret = self.decompose_par_dict["numberOfSubdomains"]
@@ -285,3 +306,21 @@ class FoamCaseBase(Sequence["FoamCaseBase.TimeDirectory"], os.PathLike[str]):
     @override
     def __str__(self) -> str:
         return str(self.path)
+
+
+class Subdomain(FoamCaseBase):
+    """
+    A subdomain of a decomposed OpenFOAM case (a ``processorN`` directory).
+
+    Returned by :attr:`FoamCaseBase.subdomains`. It is a case of its own: access its
+    time directories as a sequence, e.g. ``subdomain[-1]["U"]``.
+    """
+
+    @property
+    def number(self) -> int:
+        """The number of this subdomain (``N`` in ``processorN``)."""
+        match = _SUBDOMAIN_NAME.fullmatch(self.path.name)
+        if match is None:
+            msg = f"{self.path.name!r} is not a subdomain directory name"
+            raise ValueError(msg)
+        return int(match[1])

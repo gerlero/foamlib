@@ -13,6 +13,7 @@
    .. autoproperty:: foamlib.FoamCaseBase.transport_properties
    .. autoproperty:: foamlib.FoamCaseBase.turbulence_properties
    .. autoproperty:: foamlib.FoamCaseBase.application
+   .. autoproperty:: foamlib.FoamCaseBase.subdomains
 
    .. automethod:: foamlib.FoamCaseBase.file
    .. automethod:: foamlib.FoamCaseBase.__getitem__
