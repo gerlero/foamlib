@@ -1596,6 +1596,20 @@ class ParsedEntry:
     end: int
 
 
+def _remove_entry_and_children(
+    ret: MultiDict[tuple[str, ...], ParsedEntry],
+    keywords: tuple[str, ...],
+    /,
+) -> None:
+    if ret[keywords].data is ...:
+        n = len(keywords)
+        for k in list(ret):
+            if k[:n] == keywords:
+                del ret[k]
+    else:
+        del ret[keywords]
+
+
 def _parse_file_located(
     contents: bytes | bytearray,
     pos: int,
@@ -1637,7 +1651,7 @@ def _parse_file_located(
                         f"Duplicate non-directive file entry for keyword: {keyword!r} at position {entry_start} (previous entry at position {ret[(*_keywords, keyword)].start}). Only the last entry will be retained.",
                         stacklevel=2,
                     )
-                    del ret[(*_keywords, keyword)]
+                    _remove_entry_and_children(ret, (*_keywords, keyword))
 
                 # Skip opening brace
                 new_pos += 1
@@ -1677,7 +1691,7 @@ def _parse_file_located(
                             f"Duplicate non-directive file entry for keyword: {keyword!r} at position {entry_start} (previous entry at position {ret[(*_keywords, keyword)].start}). Only the last entry will be retained.",
                             stacklevel=2,
                         )
-                        del ret[(*_keywords, keyword)]
+                        _remove_entry_and_children(ret, (*_keywords, keyword))
                     ret[(*_keywords, keyword)] = ParsedEntry(
                         value, entry_start, new_pos
                     )
