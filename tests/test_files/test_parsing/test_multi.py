@@ -78,3 +78,66 @@ def test_parsed_mutation() -> None:
         parsed.add(("#subdict1",), ..., b"{}")
     assert parsed.popone(("#include",)) == '"filename1"'
     assert list(parsed.getall(("#include",))) == ['"filename5"', '"filename6"']
+
+
+def test_duplicate_subdict_overwritten_by_subdict() -> None:
+    contents = b"""
+    foo
+    {
+        #include "old"
+        a 1;
+        b 2;
+        nested { x 10; }
+    }
+    foo
+    {
+        a 3;
+    }
+    """
+    with pytest.warns(UserWarning, match="Duplicate non-directive file entry"):
+        parsed = ParsedFile(contents)
+
+    assert parsed[("foo", "a")] == 3
+    assert ("foo", "b") not in parsed
+    assert ("foo", "nested") not in parsed
+    assert ("foo", "nested", "x") not in parsed
+    assert ("foo", "#include") not in parsed
+    assert parsed.as_dict() == {"foo": {"a": 3}}
+    with pytest.warns(UserWarning, match="Duplicate non-directive file entry"):
+        assert parsed.as_dict() == loads(contents)
+
+
+def test_duplicate_subdict_overwritten_by_value() -> None:
+    contents = b"""
+    foo
+    {
+        a 1;
+        b 2;
+    }
+    foo 42;
+    """
+    with pytest.warns(UserWarning, match="Duplicate non-directive file entry"):
+        parsed = ParsedFile(contents)
+
+    assert parsed[("foo",)] == 42
+    assert ("foo", "a") not in parsed
+    assert ("foo", "b") not in parsed
+    assert parsed.as_dict() == {"foo": 42}
+    with pytest.warns(UserWarning, match="Duplicate non-directive file entry"):
+        assert parsed.as_dict() == loads(contents)
+
+
+def test_duplicate_nested_subdict() -> None:
+    contents = b"""
+    outer
+    {
+        foo { a 1; }
+        foo { b 2; }
+    }
+    """
+    with pytest.warns(UserWarning, match="Duplicate non-directive file entry"):
+        parsed = ParsedFile(contents)
+
+    assert ("outer", "foo", "a") not in parsed
+    assert parsed[("outer", "foo", "b")] == 2
+    assert parsed.as_dict() == {"outer": {"foo": {"b": 2}}}
