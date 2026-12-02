@@ -34,6 +34,10 @@
       .. automethod:: foamlib.FoamCaseBase.TimeDirectory.__len__
       .. automethod:: foamlib.FoamCaseBase.TimeDirectory.__delitem__
 
+   .. autoclass:: foamlib.FoamCaseBase.Subdomain
+
+      .. autoproperty:: foamlib.FoamCaseBase.Subdomain.number
+
 
 .. autoclass:: foamlib.FoamCase
    :members:
