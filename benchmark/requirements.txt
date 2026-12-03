@@ -1,2 +1,0 @@
-foamlib==1.7.3
-PyFoam==2026.6
