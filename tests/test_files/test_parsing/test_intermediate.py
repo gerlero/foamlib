@@ -516,7 +516,6 @@ def test_blocks() -> None:
     ]
 
 
-@pytest.mark.xfail(reason="Not currently supported")
 def test_macro_signed() -> None:
     parsed = ParsedFile(b"""
         vertices

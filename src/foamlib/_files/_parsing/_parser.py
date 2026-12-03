@@ -173,8 +173,19 @@ def _parse_token(contents: bytes | bytearray, pos: int, /) -> tuple[str, int]:
     except IndexError:
         second = None
 
+    if first == ord(b"-") and second == ord(b"$"):
+        # -$name: negated variable (primitiveEntry expands it with a leading '-')
+        token, end = _parse_token(contents, pos + 1)
+        return "-" + token, end
+
     if (first_ok := _IS_TOKEN_START[first]) and second is None:
         return contents[pos : pos + 1].decode("ascii"), pos + 1
+
+    if first == ord(b"$") and second == ord(b"{"):
+        # ${name}, ${name:-default}, ${{ expression }}: brace-delimited macro,
+        # nesting allowed (ISstream::readVariable)
+        body, end = _read_delimited(contents, pos + 1, begin=ord("{"), end=ord("}"))
+        return "$" + body, end
 
     if first_ok and (first != ord(b"#") or second != ord(b"{")):
         end = pos + 1
