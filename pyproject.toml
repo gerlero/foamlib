@@ -83,7 +83,13 @@ docs = [
     "sphinx_rtd_theme>=3,<4",
     "sphinxcontrib-mermaid>=2,<3",
 ]
-benchmark = ["PyFoam==2026.6"]
+benchmark = [
+    "fluidfoam==0.3.1",
+    "fluidsimfoam==0.0.8; python_version<'3.15'",
+    "matplotlib>=3.8,<4",
+    "Ofpp==0.12",
+    "PyFoam==2026.6",
+]
 dev = [
     {include-group = "preprocessing"},
     {include-group = "postprocessing"},
@@ -97,3 +103,9 @@ dev = [
 
 [tool.ruff.lint.pydocstyle]
 convention = "pep257"
+
+[[tool.ty.overrides]]
+include = ["benchmark/benchmark.py"]
+
+[tool.ty.overrides.analysis]
+allowed-unresolved-imports = ["fluidsimfoam.foam_input_files"]

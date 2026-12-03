@@ -140,6 +140,10 @@
 # uv
 **/uv.lock
 
+# Unpacked benchmark fixtures
+benchmark/fixtures/ascii
+benchmark/fixtures/binary
+
 # macOS
 **/.DS_Store
 
