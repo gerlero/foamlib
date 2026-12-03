@@ -130,7 +130,6 @@ def test_directive_if_in_file() -> None:
     )
 
 
-@pytest.mark.xfail(reason="Not currently supported")
 def test_macro_with_dict() -> None:
     parsed = ParsedFile(
         b"""
