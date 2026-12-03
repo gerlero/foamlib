@@ -1407,6 +1407,9 @@ def _parse_directive_value(
             value = value + " ".join(args.split())
             return value, pos
     pos = _skip(contents, pos, newline_ok=False)
+    if contents[pos : pos + 1] == b";":
+        # '#include "file";' is accepted by OpenFOAM: the stray ';' is skipped
+        pos = _skip(contents, pos + 1, newline_ok=False)
     if pos < len(contents):
         pos = _expect(contents, pos, b"\n")
     return value, pos
