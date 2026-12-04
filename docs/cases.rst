@@ -13,6 +13,7 @@
    .. autoproperty:: foamlib.FoamCaseBase.transport_properties
    .. autoproperty:: foamlib.FoamCaseBase.turbulence_properties
    .. autoproperty:: foamlib.FoamCaseBase.application
+   .. autoproperty:: foamlib.FoamCaseBase.subdomains
 
    .. automethod:: foamlib.FoamCaseBase.file
    .. automethod:: foamlib.FoamCaseBase.__getitem__
@@ -32,6 +33,18 @@
       .. automethod:: foamlib.FoamCaseBase.TimeDirectory.__contains__
       .. automethod:: foamlib.FoamCaseBase.TimeDirectory.__len__
       .. automethod:: foamlib.FoamCaseBase.TimeDirectory.__delitem__
+
+   .. autoclass:: foamlib.FoamCaseBase.Subdomain
+      :show-inheritance:
+
+      .. autoproperty:: foamlib.FoamCaseBase.Subdomain.name
+
+      .. automethod:: foamlib.FoamCaseBase.Subdomain.file
+      .. automethod:: foamlib.FoamCaseBase.Subdomain.__getitem__
+      .. automethod:: foamlib.FoamCaseBase.Subdomain.__iter__
+      .. automethod:: foamlib.FoamCaseBase.Subdomain.__contains__
+      .. automethod:: foamlib.FoamCaseBase.Subdomain.__len__
+      .. automethod:: foamlib.FoamCaseBase.Subdomain.__delitem__
 
 
 .. autoclass:: foamlib.FoamCase
