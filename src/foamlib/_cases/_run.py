@@ -411,7 +411,7 @@ class FoamCaseRunBase(FoamCaseBase):
         if cmd is not None:
             if parallel:
                 if cpus is None:
-                    cpus = max(self._nprocessors, 1)
+                    cpus = len(self.subdomains) or 1
             else:
                 parallel = False
                 if cpus is None:
@@ -449,12 +449,21 @@ class FoamCaseRunBase(FoamCaseBase):
         elif (script_path := self.__run_script(parallel=parallel)) is not None:
             if parallel or parallel is None:
                 if cpus is None:
-                    if self._nprocessors > 0:
-                        cpus = self._nprocessors
-                    elif (self.path / "system" / "decomposeParDict").is_file():
-                        cpus = self._nsubdomains
+                    if nsub := len(self.subdomains):
+                        cpus = nsub
                     else:
-                        cpus = 1
+                        try:
+                            nsub = self.decompose_par_dict["numberOfSubdomains"]
+                        except FileNotFoundError:
+                            cpus = 1
+                        except KeyError as e:
+                            msg = "numberOfSubdomains not specified in decomposeParDict"
+                            raise ValueError(msg) from e
+                        else:
+                            if not isinstance(nsub, int) or isinstance(nsub, bool):
+                                msg = f"Invalid type for numberOfSubdomains: {nsub!r}"
+                                raise TypeError(msg)
+                            cpus = nsub
             elif cpus is None:
                 cpus = 1
 
@@ -471,19 +480,19 @@ class FoamCaseRunBase(FoamCaseBase):
             if parallel is None:
                 parallel = (
                     (cpus is not None and cpus > 1)
-                    or self._nprocessors > 0
+                    or bool(self.subdomains)
                     or (self.path / "system" / "decomposeParDict").is_file()
                 )
 
             if parallel:
                 if (
-                    self._nprocessors == 0
+                    not self.subdomains
                     and (self.path / "system" / "decomposeParDict").is_file()
                 ):
                     yield self.decompose_par(check=check)
 
                 if cpus is None:
-                    cpus = max(self._nprocessors, 1)
+                    cpus = len(self.subdomains) or 1
             elif cpus is None:
                 cpus = 1
 
