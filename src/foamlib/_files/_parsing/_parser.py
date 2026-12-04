@@ -213,9 +213,16 @@ def _parse_token(contents: bytes | bytearray, pos: int, /) -> tuple[str, int]:
             raise ParseError(contents, pos, expected=")")
 
         try:
-            return contents[pos:end].decode("ascii"), end
+            token = contents[pos:end].decode("ascii")
         except UnicodeDecodeError:
             raise ParseError(contents, pos, expected="token") from None
+        if token in ("#eval", "#calc"):
+            # #eval{ expression } / #eval { expression }: brace-delimited argument
+            peek = _skip(contents, end, newline_ok=True)
+            if contents[peek : peek + 1] == b"{":
+                body, end = _read_delimited(contents, peek, begin=ord("{"), end=ord("}"))
+                token = token + body
+        return token, end
 
     if first == ord(b'"'):
         end = pos + 1
