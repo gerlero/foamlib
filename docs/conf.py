@@ -26,3 +26,21 @@ html_theme = "sphinx_rtd_theme"
 html_static_path = ["_static"]
 html_logo = "../logo.png"
 html_css_files = ["custom.css"]
+
+
+# -- Hide private base classes ------------------------------------------------
+
+
+def _hide_private_bases(app, name, obj, options, bases) -> None:
+    """Show the bases of private base classes instead of the private classes."""
+    i = 0
+    while i < len(bases):
+        base = bases[i]
+        if getattr(base, "__name__", "").startswith("_"):
+            bases[i : i + 1] = getattr(base, "__orig_bases__", base.__bases__)
+        else:
+            i += 1
+
+
+def setup(app) -> None:
+    app.connect("autodoc-process-bases", _hide_private_bases)

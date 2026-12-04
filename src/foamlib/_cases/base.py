@@ -11,134 +11,15 @@ from .._files import FoamFieldFile, FoamFile
 _SUBDOMAIN_NAME = re.compile(r"processor(0|[1-9][0-9]*)")
 
 
-class _FoamDirectory(Sequence["FoamCaseBase.TimeDirectory"], os.PathLike[str]):
+class _FoamCaseLike(Sequence["FoamCaseBase.TimeDirectory"], os.PathLike[str]):
     """A directory with time directories: an OpenFOAM case, or a subdomain of one."""
 
     def __init__(self, path: os.PathLike[str] | str = Path()) -> None:
         self.path = Path(path).absolute()
 
-    @property
-    def _times(self) -> Sequence["FoamCaseBase.TimeDirectory"]:
-        times = []
-        for p in self.path.iterdir():
-            if p.is_dir():
-                try:
-                    float(p.name)
-                except ValueError:
-                    pass
-                else:
-                    times.append(FoamCaseBase.TimeDirectory(p))
-
-        times.sort(key=lambda t: t.time)
-
-        return times
-
-    @overload
-    def __getitem__(
-        self,
-        key: float | str,
-        /,
-    ) -> "FoamCaseBase.TimeDirectory": ...
-
-    @overload
-    def __getitem__(
-        self,
-        key: slice,
-        /,
-    ) -> Sequence["FoamCaseBase.TimeDirectory"]: ...
-
-    @override
-    def __getitem__(
-        self,
-        key: "int | slice[int | None] | float | str",
-        /,
-    ) -> "FoamCaseBase.TimeDirectory | Sequence[FoamCaseBase.TimeDirectory]":
-        """Return the time directory at the given index (``int``), indices (``slice``), name (``str``), or time (``float``)."""
-        match key:
-            case int() | slice():
-                return self._times[key]
-            case str():
-                return FoamCaseBase.TimeDirectory(self.path / key)
-            case float():
-                for time in self._times:
-                    if time.time == key:
-                        return time
-                msg = f"Time {key} not found"
-                raise IndexError(msg)
-            case _:
-                assert_never()
-
-    @override
-    def __iter__(self) -> Iterator["FoamCaseBase.TimeDirectory"]:
-        """Return an iterator over the time directories in the case."""
-        return iter(self._times)
-
-    @override
-    def __contains__(self, obj: object, /) -> bool:
-        """Return ``True`` if the given time directory, name, or time exists in the case."""
-        match obj:
-            case FoamCaseBase.TimeDirectory():
-                return obj in self._times
-            case str():
-                return any(time.name == obj for time in self._times)
-            case float():
-                return any(time.time == obj for time in self._times)
-            case _:
-                return False
-
-    @override
-    def __len__(self) -> int:
-        """Return the number of time directories in the case."""
-        return len(self._times)
-
-    def __delitem__(self, key: int | float | str, /) -> None:  # noqa: PYI041
-        """Delete the time directory at the given index (``int``), name (``str``), or time (``float``)."""
-        shutil.rmtree(self[key].path)
-
-    @property
-    def name(self) -> str:
-        """The name of the case."""
-        return self.path.name
-
-    def file(self, path: os.PathLike[str] | str) -> FoamFile:
-        """Return a :class:`FoamFile` object for the given path in the case."""
-        ret = FoamFile(self.path / path)
-        if not ret.path.is_relative_to(self.path):
-            msg = f"Path {ret.path} is outside case path {self.path}\nUse FoamFile({path}) to open a file outside the case."
-            raise ValueError(msg)
-        return ret
-
-    @override
-    def __fspath__(self) -> str:
-        return str(self.path)
-
-    @override
-    def __repr__(self) -> str:
-        return f"{type(self).__qualname__}('{self.path}')"
-
-    @override
-    def __str__(self) -> str:
-        return str(self.path)
-
-
-class FoamCaseBase(_FoamDirectory):
-    """
-    Base class for OpenFOAM cases.
-
-    Provides methods for accessing files and time directories in the case, but does not
-    provide methods for running the case or any commands. Users are encouraged to use
-    :class:`FoamCase` or :class:`AsyncFoamCase` instead of this class.
-
-    Access the time directories of the case as a sequence, e.g. ``case[0]`` or ``case[-1]``.
-    These will return :class:`FoamCaseBase.TimeDirectory` objects.
-
-    :param path: The path to the case directory. Defaults to the current working
-        directory.
-    """
-
     class TimeDirectory(AbstractSet[FoamFieldFile], os.PathLike[str]):
         """
-        A time directory in an OpenFOAM case.
+        A time directory in an OpenFOAM case or subdomain.
 
         Use to access field files in the directory (e.g. ``time["U"]``). These will be
         returned as :class:`FoamFieldFile` objects.
@@ -146,6 +27,9 @@ class FoamCaseBase(_FoamDirectory):
         It also behaves as a set of :class:`FoamFieldFile` objects (e.g. it can be
         iterated over with ``for field in time: ...``).
         """
+
+        # documented and found as FoamCaseBase.TimeDirectory
+        __qualname__ = "FoamCaseBase.TimeDirectory"
 
         def __init__(self, path: os.PathLike[str] | str) -> None:
             self.path = Path(path).absolute()
@@ -218,7 +102,126 @@ class FoamCaseBase(_FoamDirectory):
         def __str__(self) -> str:
             return str(self.path)
 
-    class Subdomain(_FoamDirectory):
+    @property
+    def _times(self) -> Sequence["FoamCaseBase.TimeDirectory"]:
+        times = []
+        for p in self.path.iterdir():
+            if p.is_dir():
+                try:
+                    float(p.name)
+                except ValueError:
+                    pass
+                else:
+                    times.append(FoamCaseBase.TimeDirectory(p))
+
+        times.sort(key=lambda t: t.time)
+
+        return times
+
+    @overload
+    def __getitem__(
+        self,
+        key: float | str,
+        /,
+    ) -> "FoamCaseBase.TimeDirectory": ...
+
+    @overload
+    def __getitem__(
+        self,
+        key: slice,
+        /,
+    ) -> Sequence["FoamCaseBase.TimeDirectory"]: ...
+
+    @override
+    def __getitem__(
+        self,
+        key: "int | slice[int | None] | float | str",
+        /,
+    ) -> "FoamCaseBase.TimeDirectory | Sequence[FoamCaseBase.TimeDirectory]":
+        """Return the time directory at the given index (``int``), indices (``slice``), name (``str``), or time (``float``)."""
+        match key:
+            case int() | slice():
+                return self._times[key]
+            case str():
+                return FoamCaseBase.TimeDirectory(self.path / key)
+            case float():
+                for time in self._times:
+                    if time.time == key:
+                        return time
+                msg = f"Time {key} not found"
+                raise IndexError(msg)
+            case _:
+                assert_never()
+
+    @override
+    def __iter__(self) -> Iterator["FoamCaseBase.TimeDirectory"]:
+        """Return an iterator over the time directories."""
+        return iter(self._times)
+
+    @override
+    def __contains__(self, obj: object, /) -> bool:
+        """Return ``True`` if the given time directory, name, or time exists."""
+        match obj:
+            case FoamCaseBase.TimeDirectory():
+                return obj in self._times
+            case str():
+                return any(time.name == obj for time in self._times)
+            case float():
+                return any(time.time == obj for time in self._times)
+            case _:
+                return False
+
+    @override
+    def __len__(self) -> int:
+        """Return the number of time directories."""
+        return len(self._times)
+
+    def __delitem__(self, key: int | float | str, /) -> None:  # noqa: PYI041
+        """Delete the time directory at the given index (``int``), name (``str``), or time (``float``)."""
+        shutil.rmtree(self[key].path)
+
+    @property
+    def name(self) -> str:
+        """The name of the case or subdomain (the name of its directory)."""
+        return self.path.name
+
+    def file(self, path: os.PathLike[str] | str) -> FoamFile:
+        """Return a :class:`FoamFile` object for the given path in the case or subdomain."""
+        ret = FoamFile(self.path / path)
+        if not ret.path.is_relative_to(self.path):
+            msg = f"Path {ret.path} is outside case path {self.path}\nUse FoamFile({path}) to open a file outside the case."
+            raise ValueError(msg)
+        return ret
+
+    @override
+    def __fspath__(self) -> str:
+        return str(self.path)
+
+    @override
+    def __repr__(self) -> str:
+        return f"{type(self).__qualname__}('{self.path}')"
+
+    @override
+    def __str__(self) -> str:
+        return str(self.path)
+
+
+class FoamCaseBase(_FoamCaseLike):
+    """
+    Base class for OpenFOAM cases.
+
+    Provides methods for accessing files and time directories in the case, but does not
+    provide methods for running the case or any commands. Users are encouraged to use
+    :class:`FoamCase` or :class:`AsyncFoamCase` instead of this class.
+
+    Access the time directories of the case as a sequence, e.g. ``case[0]`` or ``case[-1]``.
+    These will return :class:`FoamCaseBase.TimeDirectory` objects.
+
+    :param path: The path to the case directory. Defaults to the current working
+        directory.
+    """
+
+    class Subdomain(_FoamCaseLike):
         """
         A subdomain of a decomposed OpenFOAM case (a ``processorN`` directory).
 
@@ -226,42 +229,30 @@ class FoamCaseBase(_FoamDirectory):
         sequence, e.g. ``subdomain[-1]["U"]``.
         """
 
-        @property
-        def number(self) -> int:
-            """The number of this subdomain (``N`` in ``processorN``)."""
-            match = _SUBDOMAIN_NAME.fullmatch(self.path.name)
-            if match is None:
-                msg = f"{self.path.name!r} is not a subdomain directory name"
-                raise ValueError(msg)
-            return int(match[1])
-
     @property
     def subdomains(self) -> Sequence["FoamCaseBase.Subdomain"]:
         """
         The subdomains of a decomposed case (its ``processorN`` directories), sorted by number.
 
         Each subdomain has its own time directories, e.g. ``case.subdomains[0][-1]["U"]``
-        is the field ``U`` at the latest time of the first subdomain, and a ``number``
-        (``N`` in ``processorN``). Empty if the case has not been decomposed (or was
-        decomposed in the collated format).
+        is the field ``U`` at the latest time of the first subdomain (``processor0``).
+        Empty if the case has not been decomposed (or was decomposed in the collated
+        format).
 
         :raises ValueError: If the subdomains are not numbered consecutively from zero
             (i.e. some ``processorN`` directories are missing).
         """
-        subdomains = [
-            FoamCaseBase.Subdomain(p)
+        paths = {
+            int(match[1]): p
             for p in self.path.iterdir()
-            if _SUBDOMAIN_NAME.fullmatch(p.name) and p.is_dir()
-        ]
-        subdomains.sort(key=lambda s: s.number)
-        numbers = [s.number for s in subdomains]
-        if numbers != list(range(len(numbers))):
-            missing = sorted(set(range(numbers[-1])) - set(numbers))
+            if (match := _SUBDOMAIN_NAME.fullmatch(p.name)) and p.is_dir()
+        }
+        if missing := [n for n in range(max(paths, default=-1) + 1) if n not in paths]:
             msg = f"Missing subdomain directories in {self.path}: " + ", ".join(
                 f"processor{n}" for n in missing
             )
             raise ValueError(msg)
-        return subdomains
+        return [FoamCaseBase.Subdomain(paths[n]) for n in range(len(paths))]
 
     @property
     def _nsubdomains(self) -> int | None:

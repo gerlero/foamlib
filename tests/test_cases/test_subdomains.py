@@ -24,10 +24,12 @@ def test_subdomains(tmp_path: Path) -> None:
     (tmp_path / "processor").mkdir()
 
     subdomains = case.subdomains
-    assert [s.number for s in subdomains] == list(range(12))
     assert [s.name for s in subdomains] == [f"processor{n}" for n in range(12)]
     assert all(isinstance(s, FoamCaseBase.Subdomain) for s in subdomains)
     assert not any(isinstance(s, FoamCaseBase) for s in subdomains)
+    assert repr(subdomains[0][-1]) == (
+        f"FoamCaseBase.TimeDirectory('{tmp_path / 'processor0' / '0.5'}')"
+    )
 
     # the time directories of the subdomains are not those of the case
     assert [t.name for t in case] == ["0"]
@@ -48,8 +50,3 @@ def test_subdomains_missing(tmp_path: Path) -> None:
     (tmp_path / "processor1").mkdir()
     with pytest.raises(ValueError, match=r"processor0$"):
         _ = case.subdomains
-
-
-def test_subdomain_number_invalid(tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="not a subdomain"):
-        _ = FoamCaseBase.Subdomain(tmp_path / "constant").number

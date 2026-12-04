@@ -35,8 +35,16 @@
       .. automethod:: foamlib.FoamCaseBase.TimeDirectory.__delitem__
 
    .. autoclass:: foamlib.FoamCaseBase.Subdomain
+      :show-inheritance:
 
-      .. autoproperty:: foamlib.FoamCaseBase.Subdomain.number
+      .. autoproperty:: foamlib.FoamCaseBase.Subdomain.name
+
+      .. automethod:: foamlib.FoamCaseBase.Subdomain.file
+      .. automethod:: foamlib.FoamCaseBase.Subdomain.__getitem__
+      .. automethod:: foamlib.FoamCaseBase.Subdomain.__iter__
+      .. automethod:: foamlib.FoamCaseBase.Subdomain.__contains__
+      .. automethod:: foamlib.FoamCaseBase.Subdomain.__len__
+      .. automethod:: foamlib.FoamCaseBase.Subdomain.__delitem__
 
 
 .. autoclass:: foamlib.FoamCase
