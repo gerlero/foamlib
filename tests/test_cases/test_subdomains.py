@@ -1,4 +1,5 @@
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -6,9 +7,9 @@ import pytest
 from foamlib import FoamCaseBase, FoamFieldFile
 
 
-def test_subdomains(tmp_path: Path) -> None:
+def test_basic(tmp_path: Path) -> None:
     case = FoamCaseBase(tmp_path)
-    assert case.subdomains == []
+    assert not case.subdomains
 
     (tmp_path / "0").mkdir()
     for n in range(12):
@@ -38,15 +39,61 @@ def test_subdomains(tmp_path: Path) -> None:
         np.testing.assert_array_equal(subdomain[-1]["U"].internal_field, [n, 0, 0])
 
 
-def test_subdomains_missing(tmp_path: Path) -> None:
+def test_missing(tmp_path: Path) -> None:
     case = FoamCaseBase(tmp_path)
     for n in (0, 2, 3, 5):
         (tmp_path / f"processor{n}").mkdir()
     with pytest.raises(ValueError, match=r"processor1, processor4$"):
-        _ = case.subdomains
+        len(case.subdomains)
 
     for n in (0, 2, 3, 5):
         (tmp_path / f"processor{n}").rmdir()
     (tmp_path / "processor1").mkdir()
     with pytest.raises(ValueError, match=r"processor0$"):
-        _ = case.subdomains
+        len(case.subdomains)
+
+
+def test_direct_access(tmp_path: Path) -> None:
+    for rank in (0, 7, 9):
+        (tmp_path / f"processor{rank}").mkdir()
+    (tmp_path / "processor8").touch()
+    with patch.object(Path, "iterdir", side_effect=AssertionError("directory scan")):
+        subdomains = FoamCaseBase(tmp_path).subdomains
+        assert subdomains[7].name == "processor7"
+        assert [s.name for s in subdomains[:1]] == ["processor0"]
+        assert [s.name for s in subdomains[7:10:2]] == ["processor7", "processor9"]
+        assert subdomains[4:2] == []
+        with pytest.raises(IndexError):
+            _ = subdomains[8]
+        with pytest.raises(ValueError, match="slice step cannot be zero"):
+            _ = subdomains[::0]
+
+    with pytest.raises(ValueError, match=r"processor8$"):
+        _ = subdomains[7:10]
+    assert [s.name for s in subdomains[9:20]] == ["processor9"]
+
+    for key in (slice(None), slice(7, None), slice(-1, None), slice(None, None, -1)):
+        with pytest.raises(ValueError, match="Missing subdomain"):
+            _ = subdomains[key]
+    with pytest.raises(ValueError, match="Missing subdomain"):
+        next(iter(subdomains))
+    with pytest.raises(ValueError, match="Missing subdomain"):
+        _ = subdomains[-1]
+
+
+def test_slicing(tmp_path: Path) -> None:
+    subdomains = FoamCaseBase(tmp_path).subdomains
+    names = [f"processor{rank}" for rank in range(4)]
+    for name in names:
+        (tmp_path / name).mkdir()
+    for key in (
+        slice(None),
+        slice(1, None),
+        slice(None, 8),
+        slice(8, 10),
+        slice(-2, None),
+        slice(None, -1),
+        slice(None, None, -1),
+        slice(9, 0, -2),
+    ):
+        assert [s.name for s in subdomains[key]] == names[key]

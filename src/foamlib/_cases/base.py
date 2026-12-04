@@ -3,12 +3,11 @@ import re
 import shutil
 from collections.abc import Iterator, Sequence
 from collections.abc import Set as AbstractSet
+from operator import index
 from pathlib import Path
 from typing import assert_never, overload, override
 
 from .._files import FoamFieldFile, FoamFile
-
-_SUBDOMAIN_NAME = re.compile(r"processor(0|[1-9][0-9]*)")
 
 
 class _FoamCaseLike(Sequence["FoamCaseBase.TimeDirectory"], os.PathLike[str]):
@@ -229,8 +228,95 @@ class FoamCaseBase(_FoamCaseLike):
         sequence, e.g. ``subdomain[-1]["U"]``.
         """
 
+        def __init__(self, _case: "FoamCaseBase", _rank: int, /) -> None:
+            super().__init__(_case.path / f"processor{_rank}")
+
+    class _Subdomains(Sequence["FoamCaseBase.Subdomain"]):
+        _DIRECTORY_NAME = re.compile(r"processor(0|[1-9][0-9]*)")
+
+        def __init__(self, case: "FoamCaseBase", /) -> None:
+            self._case = case
+
+        @overload
+        def __getitem__(self, key: int, /) -> "FoamCaseBase.Subdomain": ...
+
+        @overload
+        def __getitem__(
+            self, key: "slice[int | None]", /
+        ) -> Sequence["FoamCaseBase.Subdomain"]: ...
+
+        @override
+        def __getitem__(
+            self,
+            key: "int | slice[int | None]",
+            /,
+        ) -> "FoamCaseBase.Subdomain | Sequence[FoamCaseBase.Subdomain]":
+            match key:
+                case int():
+                    rank = range(len(self))[key] if key < 0 else index(key)
+                    ret = self._case._subdomain(rank)
+                    if not ret.path.is_dir():
+                        msg = f"Subdomain directory {ret.path} does not exist"
+                        raise IndexError(msg)
+                    return ret
+                case slice():
+                    step = 1 if key.step is None else index(key.step)
+                    if step == 0:
+                        msg = "slice step cannot be zero"
+                        raise ValueError(msg)
+                    start = None if key.start is None else index(key.start)
+                    stop = None if key.stop is None else index(key.stop)
+                    if (
+                        step > 0
+                        and (start is None or start >= 0)
+                        and stop is not None
+                        and stop >= 0
+                    ):
+                        return self._bounded_slice(range(start or 0, stop, step))
+                    ranks = range(len(self))[slice(start, stop, step)]
+                    return [self._case._subdomain(i) for i in ranks]
+                case _:
+                    assert_never(key)
+
+        def _bounded_slice(self, ranks: range) -> list["FoamCaseBase.Subdomain"]:
+            result = []
+            for rank in ranks:
+                subdomain = self._case._subdomain(rank)
+                if not subdomain.path.is_dir():
+                    if any(other > rank for other in self._ranks()):
+                        msg = f"Missing subdomain directory in {self._case.path}: processor{rank}"
+                        raise ValueError(msg)
+                    break
+                result.append(subdomain)
+            return result
+
+        def _ranks(self) -> Iterator[int]:
+            for path in self._case.path.iterdir():
+                match = self._DIRECTORY_NAME.fullmatch(path.name)
+                if match and path.is_dir():
+                    yield int(match[1])
+
+        @override
+        def __iter__(self) -> Iterator["FoamCaseBase.Subdomain"]:
+            for i in range(len(self)):
+                yield self._case._subdomain(i)
+
+        @override
+        def __len__(self) -> int:
+            ranks = set(self._ranks())
+            if missing := [
+                i for i in range(max(ranks, default=-1) + 1) if i not in ranks
+            ]:
+                msg = (
+                    f"Missing subdomain directories in {self._case.path}: "
+                    + ", ".join(f"processor{i}" for i in missing)
+                )
+                raise ValueError(msg)
+
+            return len(ranks)
+
     @property
-    def subdomains(self) -> Sequence["FoamCaseBase.Subdomain"]:
+    def subdomains(self) -> _Subdomains:
         """
         The subdomains of a decomposed case (its ``processorN`` directories), sorted by number.
 
@@ -238,39 +324,11 @@ class FoamCaseBase(_FoamCaseLike):
         is the field ``U`` at the latest time of the first subdomain (``processor0``).
         Empty if the case has not been decomposed (or was decomposed in the collated
         format).
-
-        :raises ValueError: If the subdomains are not numbered consecutively from zero
-            (i.e. some ``processorN`` directories are missing).
         """
-        paths = {
-            int(match[1]): p
-            for p in self.path.iterdir()
-            if (match := _SUBDOMAIN_NAME.fullmatch(p.name)) and p.is_dir()
-        }
-        if missing := [n for n in range(max(paths, default=-1) + 1) if n not in paths]:
-            msg = f"Missing subdomain directories in {self.path}: " + ", ".join(
-                f"processor{n}" for n in missing
-            )
-            raise ValueError(msg)
-        return [FoamCaseBase.Subdomain(paths[n]) for n in range(len(paths))]
+        return self._Subdomains(self)
 
-    @property
-    def _nsubdomains(self) -> int | None:
-        try:
-            ret = self.decompose_par_dict["numberOfSubdomains"]
-        except FileNotFoundError:
-            return None
-        except KeyError:
-            msg = "numberOfSubdomains not specified in decomposeParDict"
-            raise ValueError(msg)
-
-        if not isinstance(ret, int) or isinstance(ret, bool):
-            msg = f"Invalid type for numberOfSubdomains: {ret!r}"
-            raise TypeError(msg)
-
-    @property
-    def _nprocessors(self) -> int:
-        return len(list(self.path.glob("processor*")))
+    def _subdomain(self, rank: int, /) -> "FoamCaseBase.Subdomain":
+        return self.Subdomain(self, rank)
 
     @property
     def _cmd(self) -> str:
