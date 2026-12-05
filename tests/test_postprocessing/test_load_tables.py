@@ -160,8 +160,11 @@ def test_load_tables_discovers_times_in_every_case(tmp_path: Path) -> None:
 
     # Each case has a time directory the other lacks, so whichever case is
     # scanned first, the other one has data in a time it has not seen.
+    # Also include a case without the target postProcessing folder.
     write_force("a", "0", "0 1.0\n1 2.0\n")
     write_force("b", "0.5", "0.5 3.0\n1 4.0\n")
+    (tmp_path / "c" / "constant").mkdir(parents=True)
+    (tmp_path / "c" / "system").mkdir(parents=True)
 
     table = load_tables(
         source=functionobject(file_name="force.dat", folder="forces"),
