@@ -174,3 +174,37 @@ def test_load_tables_discovers_times_in_every_case(tmp_path: Path) -> None:
     assert table is not None
     assert sorted(table["Fx"].tolist()) == [1.0, 2.0, 3.0, 4.0]
     assert sorted(table["timeValue"].unique()) == ["0", "0.5"]
+
+
+def test_load_tables_ignores_time_dirs_without_requested_file(tmp_path: Path) -> None:
+    """Time directories that lack the requested file do not count as extra times."""
+    for case in ("a", "b", "c"):
+        (tmp_path / case / "constant").mkdir(parents=True)
+        (tmp_path / case / "system").mkdir(parents=True)
+
+    folder_a = tmp_path / "a" / "postProcessing" / "forces" / "0"
+    folder_a.mkdir(parents=True)
+    (folder_a / "force.dat").write_text("# Time Fx\n0 1.0\n")
+
+    # Case b has another time directory, but only for a different file.
+    folder_b = tmp_path / "b" / "postProcessing" / "forces" / "0.5"
+    folder_b.mkdir(parents=True)
+    (folder_b / "moment.dat").write_text("# Time Mx\n0.5 9.0\n")
+
+    source = functionobject(file_name="force.dat", folder="forces")
+    table = load_tables(source=source, dir_name=tmp_path)
+
+    assert table is not None
+    assert source.times == ["0"]
+    assert "timeValue" not in table.columns
+    assert table["Fx"].tolist() == [1.0]
+
+    # Explicitly supplied times are still honored (and missing folders skipped).
+    explicit = functionobject(file_name="force.dat", folder="forces")
+    explicit.add_time("0")
+    explicit.add_time("0.5")
+    explicit_table = load_tables(source=explicit, dir_name=tmp_path)
+
+    assert explicit_table is not None
+    assert explicit_table["Fx"].tolist() == [1.0]
+    assert explicit_table["timeValue"].tolist() == ["0"]

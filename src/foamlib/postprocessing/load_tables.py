@@ -207,22 +207,37 @@ def load_tables(
 
     # Discover time steps across all cases if needed, so that a time directory
     # present in only some of the cases is not skipped
+    discovered_paths: dict[Path, list[Path]] | None = None
     if source.time_resolved and not source.times:
+        discovered_paths = {}
         for case_path in cases:
             target_folder = source.postproc_folder(case_path)
             if not target_folder.is_dir():
                 continue
+            case_times: list[tuple[str, Path]] = []
             for item in target_folder.iterdir():
                 if item.is_dir() and _is_float(item.name):
-                    source.add_time(item.name)
+                    candidate = item / source.file_name
+                    if candidate.exists():
+                        source.add_time(item.name)
+                        case_times.append((item.name, candidate))
+            if case_times:
+                case_times.sort(key=lambda pair: pair[0])
+                discovered_paths[case_path] = [path for _, path in case_times]
+
+    has_multiple_times = source.time_resolved and len(source.times) > 1
 
     for case_path in cases:
-        # Skip if the target folder does not exist
-        if not source.postproc_folder(case_path).exists():
-            continue
+        if discovered_paths is not None:
+            file_paths = discovered_paths.get(case_path, [])
+        else:
+            # Skip if the target folder does not exist
+            if not source.postproc_folder(case_path).exists():
+                continue
+            file_paths = source.resolve_paths(case_path)
 
-        for file_path in source.resolve_paths(case_path):
-            if not file_path.exists():
+        for file_path in file_paths:
+            if discovered_paths is None and not file_path.exists():
                 continue
 
             table = reader_fn(file_path)
@@ -238,7 +253,7 @@ def load_tables(
                     parameters = json_data.get("case_parameters", [])
 
             # Add time value if applicable
-            if source.time_resolved and len(source.times) > 1:
+            if has_multiple_times:
                 time_str = file_path.parent.name
                 parameters.append({"category": "timeValue", "name": time_str})
 
