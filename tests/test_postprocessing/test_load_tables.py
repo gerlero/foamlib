@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pandas as pd
 
 from foamlib.postprocessing.load_tables import (
@@ -144,3 +146,28 @@ def test_load_catch2_benchmarks() -> None:
     assert sorted(table["grid"].unique()) == sorted(["res1", "res2", "res3"])
     assert sorted(table["initHeight"].unique()) == sorted(["height_02", "height_03"])
     assert table.shape == (105, 7)
+
+
+def test_load_tables_discovers_times_in_every_case(tmp_path: Path) -> None:
+    """Time directories that exist only in some cases are not dropped."""
+
+    def write_force(case: str, time: str, rows: str) -> None:
+        (tmp_path / case / "constant").mkdir(parents=True, exist_ok=True)
+        (tmp_path / case / "system").mkdir(parents=True, exist_ok=True)
+        folder = tmp_path / case / "postProcessing" / "forces" / time
+        folder.mkdir(parents=True)
+        (folder / "force.dat").write_text(f"# Time Fx\n{rows}")
+
+    # Each case has a time directory the other lacks, so whichever case is
+    # scanned first, the other one has data in a time it has not seen.
+    write_force("a", "0", "0 1.0\n1 2.0\n")
+    write_force("b", "0.5", "0.5 3.0\n1 4.0\n")
+
+    table = load_tables(
+        source=functionobject(file_name="force.dat", folder="forces"),
+        dir_name=tmp_path,
+    )
+
+    assert table is not None
+    assert sorted(table["Fx"].tolist()) == [1.0, 2.0, 3.0, 4.0]
+    assert sorted(table["timeValue"].unique()) == ["0", "0.5"]

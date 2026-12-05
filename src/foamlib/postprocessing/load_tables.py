@@ -203,19 +203,23 @@ def load_tables(
     all_tables = []
     reader_fn = reader_fn or TableReader().read
 
-    for case in of_cases(dir_name):
-        case_path = Path(case)
-        target_folder = source.postproc_folder(case_path)
+    cases = [Path(case) for case in of_cases(dir_name)]
 
-        # Skip if the target folder does not exist
-        if not target_folder.exists():
-            continue
-
-        # Discover time steps if needed
-        if source.time_resolved and not source.times:
+    # Discover time steps across all cases if needed, so that a time directory
+    # present in only some of the cases is not skipped
+    if source.time_resolved and not source.times:
+        for case_path in cases:
+            target_folder = source.postproc_folder(case_path)
+            if not target_folder.is_dir():
+                continue
             for item in target_folder.iterdir():
                 if item.is_dir() and _is_float(item.name):
                     source.add_time(item.name)
+
+    for case_path in cases:
+        # Skip if the target folder does not exist
+        if not source.postproc_folder(case_path).exists():
+            continue
 
         for file_path in source.resolve_paths(case_path):
             if not file_path.exists():
