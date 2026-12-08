@@ -65,7 +65,7 @@ typing = [
     {include-group = "postprocessing"},
     "pandas-stubs>=1,<4",
     "scipy-stubs>=1,<2",
-    "ty>=0.0.75,<1.2",
+    "ty>=1,<2",
     "types-defusedxml>=0.7,<0.8",
 ]
 test = [
