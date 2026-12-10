@@ -79,7 +79,6 @@ def test_strange_dict_macro() -> None:
     assert parsed[("relaxationFactors",)] == "$relaxationFactors-SIMPLE"
 
 
-@pytest.mark.xfail(reason="Not currently supported")
 def test_directive_eval() -> None:
     parsed = ParsedFile(
         b"""
@@ -152,7 +151,6 @@ def test_directive_strange() -> None:
     assert parsed[("#remove",)] == ['"r(Inner|Outer).*"', '"[xy](min|max)"']
 
 
-@pytest.mark.xfail(reason="Not currently supported")
 def test_directive_with_macro() -> None:
     parsed = ParsedFile(
         b"""
@@ -235,7 +233,6 @@ def test_unnamed_dict_in_list1() -> None:
     ]
 
 
-@pytest.mark.xfail(reason="Not currently supported")
 def test_list_name_eq() -> None:
     ParsedFile(
         b"""
