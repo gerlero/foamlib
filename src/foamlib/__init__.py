@@ -10,6 +10,7 @@ from ._cases import (
     FoamCaseBase,
 )
 from ._files import (
+    DecomposedFieldFile,
     Dimensioned,
     DimensionSet,
     FoamFieldFile,
@@ -27,6 +28,7 @@ __all__ = [
     "AsyncFoamCase",
     "AsyncSlurmFoamCase",
     "CalledProcessError",
+    "DecomposedFieldFile",
     "DimensionSet",
     "Dimensioned",
     "FoamCase",
