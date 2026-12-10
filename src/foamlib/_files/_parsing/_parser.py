@@ -220,7 +220,9 @@ def _parse_token(contents: bytes | bytearray, pos: int, /) -> tuple[str, int]:
             # #eval{ expression } / #eval { expression }: brace-delimited argument
             peek = _skip(contents, end, newline_ok=True)
             if contents[peek : peek + 1] == b"{":
-                body, end = _read_delimited(contents, peek, begin=ord("{"), end=ord("}"))
+                body, end = _read_delimited(
+                    contents, peek, begin=ord("{"), end=ord("}")
+                )
                 token = token + body
         return token, end
 
