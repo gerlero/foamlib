@@ -771,6 +771,30 @@ def _parse_list(
                         else:
                             end = _skip(contents, end)
                             if contents[end : end + 1] == b";":
+                                if (
+                                    _is_number(item)
+                                    and isinstance(value, tuple)
+                                    and not isinstance(value, DimensionSet)
+                                    and isinstance(value[0], int)
+                                    and not isinstance(value[0], bool)
+                                    and value[0] >= 0
+                                    and isinstance(value[1], list)
+                                    and len(value[1]) == value[0]
+                                ):
+                                    # `item` is the keyword of a keyword entry,
+                                    # not a preceding number in the value, so a
+                                    # matching leading `N(...)` size prefix is
+                                    # dropped without reparsing the value.
+                                    _, num_end = _parse_number(
+                                        contents, value_pos, target=int
+                                    )
+                                    after_num = _skip(contents, num_end)
+                                    if contents[after_num : after_num + 1] == b"(":
+                                        value = (
+                                            value[1]
+                                            if len(value) == 2
+                                            else (value[1], value[2], *value[3:])
+                                        )
                                 item = (item, value)
                                 pos = end + 1
                             elif generic:

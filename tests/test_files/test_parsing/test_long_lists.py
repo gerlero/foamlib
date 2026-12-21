@@ -81,3 +81,25 @@ def test_label_keywords_keep_their_value_parser() -> None:
         ["faceLabels", (0, ("foo", "bar"))],
         len(contents),
     )
+
+
+def test_nested_numeric_keyword_entries_parse_linearly(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    parsed_entries = 0
+    parse_data_entry = _parser._parse_data_entry
+
+    def counting(*args: Any, **kwargs: Any) -> Any:
+        nonlocal parsed_entries
+        parsed_entries += 1
+        return parse_data_entry(*args, **kwargs)
+
+    monkeypatch.setattr(_parser, "_parse_data_entry", counting)
+
+    def work(depth: int) -> int:
+        nonlocal parsed_entries
+        parsed_entries = 0
+        loads("k (" + "1 1(" * depth + "a" + ");" * depth + ");")
+        return parsed_entries
+
+    assert work(14) < 2.5 * work(7)
