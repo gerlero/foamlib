@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from foamlib import DecomposedFieldFile, FoamCase
+from foamlib import FoamCase
 
 
 @pytest.fixture(params=[False, True])
@@ -70,9 +70,9 @@ def test_decomposed_field(cavity: FoamCase) -> None:
     cavity.decompose_par()
     assert len(cavity.subdomains) == 4
 
-    decomposed = DecomposedFieldFile([s[0]["C"] for s in cavity.subdomains])
+    decomposed = cavity.decomposed[0]["C"]
     np.testing.assert_allclose(decomposed.internal_field, C.internal_field, rtol=1e-5)
 
-    U = DecomposedFieldFile([s[0]["U"] for s in cavity.subdomains])
+    U = cavity.decomposed[0]["U"]
     np.testing.assert_array_equal(U.internal_field, cavity[0]["U"].internal_field)
     assert U.dimensions == cavity[0]["U"].dimensions

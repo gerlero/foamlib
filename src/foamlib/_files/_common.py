@@ -12,6 +12,15 @@ def expect_field(keywords: tuple[str, ...], /) -> bool:
     return False
 
 
+VOL_FIELD_SHAPES = {
+    "volScalarField": (),
+    "volVectorField": (3,),
+    "volSymmTensorField": (6,),
+    "volTensorField": (9,),
+}
+"""The shape of a single value of each supported volume field class."""
+
+
 def vol_field_class(field: object, /) -> str:
     match field:
         case np.ndarray(shape=(3,) | (_, 3), dtype=np.dtype(kind="f")):

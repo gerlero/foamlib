@@ -89,10 +89,10 @@
       .. autoproperty:: foamlib.FoamFieldFile.BoundarySubDict.value
       .. autoproperty:: foamlib.FoamFieldFile.BoundarySubDict.type
 
-.. autoclass:: foamlib.DecomposedFieldFile
+.. autoclass:: foamlib.DecomposedFoamFieldFile
 
-   .. autoproperty:: foamlib.DecomposedFieldFile.internal_field
-   .. autoproperty:: foamlib.DecomposedFieldFile.dimensions
+   .. autoproperty:: foamlib.DecomposedFoamFieldFile.internal_field
+   .. autoproperty:: foamlib.DecomposedFoamFieldFile.dimensions
 
 .. _additional-classes:
 
