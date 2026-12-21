@@ -695,6 +695,10 @@ _PRIMITIVE_LIST_KEYWORDS = ("cellLabels", "faceLabels", "pointLabels", "flipMap"
 _PRIMITIVE_LIST_KEYWORDS_BYTES = tuple(k.encode() for k in _PRIMITIVE_LIST_KEYWORDS)
 
 
+def _is_number(entry: object, /) -> bool:
+    return isinstance(entry, (int, float)) and not isinstance(entry, bool)
+
+
 def _parse_list(
     contents: bytes | bytearray, pos: int, /
 ) -> tuple[list[DataEntry | KeywordEntry | Dict], int]:
@@ -728,8 +732,10 @@ def _parse_list(
                     token, _ = _parse_token(contents, pos)
                     generic = token not in _PRIMITIVE_LIST_KEYWORDS
 
+            after_number = bool(ret) and _is_number(ret[-1])
+
             if generic and pos < no_semicolon_before:
-                item, pos = _parse_data_entry(contents, pos)
+                item, pos = _parse_data_entry(contents, pos, after_number=after_number)
                 after = _skip(contents, pos)
                 if contents[after : after + 1] == b"{":
                     with contextlib.suppress(ParseError):
@@ -743,7 +749,9 @@ def _parse_list(
                 if item is None:
                     # Try "keyword value;", parsing the keyword and the value
                     # only once
-                    item, pos = _parse_data_entry(contents, pos)
+                    item, pos = _parse_data_entry(
+                        contents, pos, after_number=after_number
+                    )
                     value_pos = _skip(contents, pos)
                     if contents[value_pos : value_pos + 1] == b"{":
                         with contextlib.suppress(ParseError):
@@ -755,6 +763,7 @@ def _parse_list(
                                 contents,
                                 value_pos,
                                 keyword=item if isinstance(item, str) else None,
+                                after_number=_is_number(item),
                             )
                         except ParseError as e:
                             if generic:
@@ -1261,7 +1270,7 @@ def _parse_dictionary(contents: bytes | bytearray, pos: int, /) -> tuple[Dict, i
 
 
 def _parse_data_entry(
-    contents: bytes | bytearray, pos: int, /
+    contents: bytes | bytearray, pos: int, /, *, after_number: bool = False
 ) -> tuple[DataEntry, int]:
     # Only try the parsers that can accept an entry starting with this byte
     # (in the same order as trying them all)
@@ -1275,9 +1284,13 @@ def _parse_data_entry(
         with contextlib.suppress(ParseError):
             number, end = _parse_number(contents, pos)
             if isinstance(number, int) and number >= 0:
-                # May be the count of a list
+                # May be the count of a list. An integer right after a number
+                # is data, such as the end vertex in "arc 1 3 (0 0 1)", but
+                # "N{...}" is always a uniform list.
                 after = _skip(contents, end)
-                if contents[after : after + 1] in (b"(", b"{"):
+                if contents[after : after + 1] == b"{" or (
+                    not after_number and contents[after : after + 1] == b"("
+                ):
                     with contextlib.suppress(ParseError):
                         return _parse_list(contents, pos)
             return number, end
@@ -1322,7 +1335,12 @@ def _parse_data_entry(
 
 
 def _parse_data(
-    contents: bytes | bytearray, pos: int, /, *, keyword: str | None = None
+    contents: bytes | bytearray,
+    pos: int,
+    /,
+    *,
+    keyword: str | None = None,
+    after_number: bool = False,
 ) -> tuple[Data, int]:
     if keyword in _PRIMITIVE_LIST_KEYWORDS:
         with contextlib.suppress(ParseError):
@@ -1330,13 +1348,15 @@ def _parse_data(
                 contents, pos, dtype=bool if keyword == "flipMap" else int
             )
 
-    entry, pos = _parse_data_entry(contents, pos)
+    entry, pos = _parse_data_entry(contents, pos, after_number=after_number)
     entries: list[DataEntry] = [entry]
 
     while True:
         pos = _skip(contents, pos)
         try:
-            entry, pos = _parse_data_entry(contents, pos)
+            entry, pos = _parse_data_entry(
+                contents, pos, after_number=_is_number(entries[-1])
+            )
         except ParseError:
             break
         entries.append(entry)

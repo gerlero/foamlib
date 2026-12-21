@@ -25,10 +25,10 @@ def test_parsing_work_grows_linearly(
     parsed_entries = 0
     parse_data_entry = _parser._parse_data_entry
 
-    def counting(*args: Any) -> Any:
+    def counting(*args: Any, **kwargs: Any) -> Any:
         nonlocal parsed_entries
         parsed_entries += 1
-        return parse_data_entry(*args)
+        return parse_data_entry(*args, **kwargs)
 
     monkeypatch.setattr(_parser, "_parse_data_entry", counting)
 
@@ -47,10 +47,10 @@ def test_items_are_parsed_once(monkeypatch: pytest.MonkeyPatch) -> None:
     parsed_entries = 0
     parse_data_entry = _parser._parse_data_entry
 
-    def counting(*args: Any) -> Any:
+    def counting(*args: Any, **kwargs: Any) -> Any:
         nonlocal parsed_entries
         parsed_entries += 1
-        return parse_data_entry(*args)
+        return parse_data_entry(*args, **kwargs)
 
     monkeypatch.setattr(_parser, "_parse_data_entry", counting)
     n = 100
