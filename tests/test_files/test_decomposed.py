@@ -108,6 +108,13 @@ def test_errors(tmp_path: Path) -> None:
         f.internal_field = [n, 0, 0]
     U = FoamCaseBase(tmp_path).decomposed[-1]["U"]
 
+    # different dimensions
+    assert U.dimensions == FoamFieldFile.DimensionSet(length=1, time=-1)
+    fields[2].dimensions = [0, 1, 0, 0, 0, 0, 0]
+    with pytest.raises(ValueError, match="processor2"):
+        _ = U.dimensions
+    fields[2].dimensions = [0, 1, -1, 0, 0, 0, 0]
+
     # wrong cellProcAddressing
     addressing = FoamFile(tmp_path / "processor1/constant/polyMesh/cellProcAddressing")
     addressing[None] = np.array([2, 2])

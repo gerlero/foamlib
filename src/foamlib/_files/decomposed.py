@@ -75,8 +75,17 @@ class DecomposedFoamFieldFile(AbstractContextManager["DecomposedFoamFieldFile"])
 
     @property
     def dimensions(self) -> DimensionSet:
-        """The dimensions of the field."""
-        return self._subdomain_fields()[0].dimensions
+        """The dimensions of the field. They must be the same in every subdomain."""
+        fields = self._subdomain_fields()
+        ret = fields[0].dimensions
+        for field in fields[1:]:
+            if field.dimensions != ret:
+                msg = (
+                    f"{field.path} has dimensions {field.dimensions}, "
+                    f"but {fields[0].path} has {ret}"
+                )
+                raise ValueError(msg)
+        return ret
 
     @property
     def internal_field(self) -> Field:
