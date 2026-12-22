@@ -59,3 +59,20 @@ def test_cell_centers(cavity: FoamCase) -> None:
     C = cavity[0].cell_centers()
     assert isinstance(C.internal_field, np.ndarray)
     assert len(C.internal_field) == 400
+
+
+def test_decomposed_field(cavity: FoamCase) -> None:
+    cavity.block_mesh()
+    C = cavity[0].cell_centers()
+    with cavity.decompose_par_dict as d:
+        d["numberOfSubdomains"] = 4
+        d["method"] = "scotch"
+    cavity.decompose_par()
+    assert len(cavity.subdomains) == 4
+
+    decomposed = cavity.decomposed[0]["C"]
+    np.testing.assert_allclose(decomposed.internal_field, C.internal_field, rtol=1e-5)
+
+    U = cavity.decomposed[0]["U"]
+    np.testing.assert_array_equal(U.internal_field, cavity[0]["U"].internal_field)
+    assert U.dimensions == cavity[0]["U"].dimensions

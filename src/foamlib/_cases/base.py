@@ -7,7 +7,7 @@ from operator import index
 from pathlib import Path
 from typing import assert_never, overload, override
 
-from .._files import FoamFieldFile, FoamFile
+from .._files import DecomposedFoamFieldFile, FoamFieldFile, FoamFile
 
 
 class _FoamCaseLike(Sequence["FoamCaseBase.TimeDirectory"], os.PathLike[str]):
@@ -329,6 +329,35 @@ class FoamCaseBase(_FoamCaseLike):
 
     def _subdomain(self, rank: int, /) -> "FoamCaseBase.Subdomain":
         return self.Subdomain(self, rank)
+
+    class _Decomposed:
+        def __init__(self, case: "FoamCaseBase", /) -> None:
+            self._case = case
+
+        def __getitem__(self, key: float | str, /) -> "FoamCaseBase._DecomposedTime":
+            if not isinstance(key, str):
+                key = self._case.subdomains[0][key].name
+            return FoamCaseBase._DecomposedTime(self._case, key)
+
+    class _DecomposedTime:
+        def __init__(self, case: "FoamCaseBase", time: str, /) -> None:
+            self._case = case
+            self._time = time
+
+        def __getitem__(self, key: str, /) -> DecomposedFoamFieldFile:
+            return DecomposedFoamFieldFile(self._case, self._time, key)
+
+    @property
+    def decomposed(self) -> _Decomposed:
+        """
+        The fields of a decomposed case, each read as one field of the whole mesh.
+
+        Index by time like the case itself, then by field name: e.g.
+        ``case.decomposed[-1]["U"]`` is the field ``U`` at the latest time, as a
+        :class:`DecomposedFoamFieldFile`. Times given as an index (``int``) or a time
+        (``float``) are looked up in the first subdomain (``processor0``).
+        """
+        return self._Decomposed(self)
 
     @property
     def _cmd(self) -> str:
