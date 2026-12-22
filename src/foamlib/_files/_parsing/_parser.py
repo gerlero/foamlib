@@ -770,6 +770,14 @@ def _parse_list(
                                 no_semicolon_before = e.pos
                         else:
                             end = _skip(contents, end)
+                            dictionary = None
+                            if contents[end : end + 1] == b"{":
+                                # Part of the value only if followed by ";"
+                                with contextlib.suppress(ParseError):
+                                    d, after = _parse_dictionary(contents, end)
+                                    after = _skip(contents, after)
+                                    if contents[after : after + 1] == b";":
+                                        dictionary, end = d, after
                             if contents[end : end + 1] == b";":
                                 if (
                                     _is_number(item)
@@ -795,7 +803,11 @@ def _parse_list(
                                             if len(value) == 2
                                             else (value[1], value[2], *value[3:])
                                         )
-                                item = (item, value)
+                                item = (
+                                    (item, value)
+                                    if dictionary is None
+                                    else (item, (value, dictionary))
+                                )
                                 pos = end + 1
                             elif generic:
                                 no_semicolon_before = end
@@ -1241,7 +1253,7 @@ def _parse_keyword_entry(
     try:
         value, pos = _parse_dictionary(contents, pos)
     except ParseError:
-        value, pos = _parse_data(
+        value, pos = _parse_entry_data(
             contents, pos, keyword=keyword if isinstance(keyword, str) else None
         )
         pos = _skip(contents, pos)
@@ -1284,7 +1296,7 @@ def _parse_dictionary(contents: bytes | bytearray, pos: int, /) -> tuple[Dict, i
         try:
             value, pos = _parse_dictionary(contents, pos)
         except ParseError:
-            value, pos = _parse_data(contents, pos, keyword=keyword)
+            value, pos = _parse_entry_data(contents, pos, keyword=keyword)
             pos = _skip(contents, pos)
             pos = _expect(contents, pos, b";")
 
@@ -1365,7 +1377,7 @@ def _parse_data(
     *,
     keyword: str | None = None,
     after_number: bool = False,
-) -> tuple[Data, int]:
+) -> tuple[DataEntry | tuple[DataEntry, DataEntry, *tuple[DataEntry, ...]], int]:
     if keyword in _PRIMITIVE_LIST_KEYWORDS:
         with contextlib.suppress(ParseError):
             return _parse_primitive_list(
@@ -1389,6 +1401,21 @@ def _parse_data(
         return entries[0], pos
 
     return tuple(entries), pos  # ty: ignore[invalid-explicit-return]
+
+
+def _parse_entry_data(
+    contents: bytes | bytearray, pos: int, /, *, keyword: str | None = None
+) -> tuple[Data, int]:
+    """Parse the value of an entry, which can end with a dictionary."""
+    value, pos = _parse_data(contents, pos, keyword=keyword)
+
+    if contents[pos : pos + 1] == b"{":
+        # e.g. "#codeStream { ... };" (primitiveEntry::read reads up to the ";")
+        with contextlib.suppress(ParseError):
+            dictionary, pos = _parse_dictionary(contents, pos)
+            return (value, dictionary), _skip(contents, pos)
+
+    return value, pos
 
 
 def _parse_subdictionary(
@@ -1425,7 +1452,7 @@ def _parse_subdictionary(
                         pos += 1
                 else:
                     try:
-                        value, pos = _parse_data(contents, pos, keyword=keyword)
+                        value, pos = _parse_entry_data(contents, pos, keyword=keyword)
                     except ParseError:
                         value = None
                     pos = _expect(contents, pos, b";")
@@ -1583,7 +1610,7 @@ def _parse_file(contents: bytes | bytearray, pos: int = 0, /) -> tuple[FileDict,
                             new_pos += 1
                     else:
                         try:
-                            value, new_pos = _parse_data(
+                            value, new_pos = _parse_entry_data(
                                 contents, new_pos, keyword=keyword
                             )
                         except ParseError:
@@ -1747,7 +1774,9 @@ def _parse_file_located(
                         new_pos += 1
                 else:
                     try:
-                        value, new_pos = _parse_data(contents, new_pos, keyword=keyword)
+                        value, new_pos = _parse_entry_data(
+                            contents, new_pos, keyword=keyword
+                        )
                     except ParseError:
                         value = None
                     new_pos = _expect(contents, new_pos, b";")

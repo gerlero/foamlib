@@ -803,6 +803,11 @@ def _encoded_data(
                 type_="bool",
                 format_=format_,
             )
+        case tuple((v, {} as d)) if keywords != ():
+            v = _encoded_data(v, fp, keywords=None, format_=format_)  # ty: ignore[no-matching-overload]
+            _write(fp, b" ")
+            d = _encoded_plain_dict(d, fp, format_=format_)  # ty: ignore[invalid-argument-type]
+            return (v, d)
         case tuple((_, _, *_)):
             ret = []
             for i, v in enumerate(value):

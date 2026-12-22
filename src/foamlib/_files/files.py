@@ -50,8 +50,7 @@ class FoamFile(
 
     :class:`FoamFile` supports most OpenFOAM data and configuration files (i.e., files with a
     "FoamFile" header), including those with regular expressions and #-based directives.
-    Notable exceptions are FoamFiles with #codeStreams, which are currently not supported.
-    Non-FoamFile output files are also not supported by this class. Regular expressions and
+    Non-FoamFile output files are not supported by this class. Regular expressions and
     #-based directives can be accessed and modified, but they are not evaluated or expanded
     by this library.
 
