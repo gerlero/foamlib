@@ -67,10 +67,19 @@ type DataEntryLike = (
 )
 """Any type that could be interpreted as a :type:`DataEntry`."""
 
-type Data = DataEntry | tuple[DataEntry, DataEntry, *tuple[DataEntry, ...]]
-"""A single OpenFOAM value, or multiple values as a tuple."""
+type Data = (
+    DataEntry | tuple[DataEntry, DataEntry, *tuple[DataEntry, ...]] | tuple[Data, Dict]
+)
+"""
+A single OpenFOAM value, or multiple values as a tuple.
+
+Data that ends with a dictionary, as in ``#codeStream { ... };``, is a 2-tuple of the
+data before the dictionary and the dictionary.
+"""
 type DataLike = (
-    DataEntryLike | tuple[DataEntryLike, DataEntryLike, *tuple[DataEntryLike, ...]]
+    DataEntryLike
+    | tuple[DataEntryLike, DataEntryLike, *tuple[DataEntryLike, ...]]
+    | tuple[DataLike, DictLike]
 )
 """Any type that could be interpreted as a :type:`Data`."""
 

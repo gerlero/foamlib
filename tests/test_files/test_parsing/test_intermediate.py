@@ -690,7 +690,6 @@ def test_list_blocks() -> None:
     ]
 
 
-@pytest.mark.xfail(reason="Not currently supported")
 def test_code_stream() -> None:
     ParsedFile(b"""
         internalField  #codeStream
