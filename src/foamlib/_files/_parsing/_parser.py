@@ -1406,11 +1406,13 @@ def _parse_subdictionary(
             pos = _skip(contents, pos + 1)
             continue
 
-        keyword, pos = _parse_token(contents, pos)
+        keyword, keyword_end = _parse_token(contents, pos)
 
-        pos = _skip(contents, pos)
+        pos = _skip(contents, keyword_end)
 
-        if keyword.startswith("#"):
+        if keyword in _DIRECTIVES_WITHOUT_VALUE:
+            value, pos = None, keyword_end
+        elif keyword.startswith("#"):
             value, pos = _parse_data_entry(contents, pos)
             value, pos = _parse_directive_value(contents, keyword, value, pos)
         else:
@@ -1441,6 +1443,18 @@ def _parse_subdictionary(
             ret = add_to_mapping(ret, keyword, value)
 
     return ret, pos
+
+
+# OpenFOAM reads no argument after these
+_DIRECTIVES_WITHOUT_VALUE = (
+    "#else",
+    "#endif",
+    "#codeBlock",
+    "#endCodeBlock",
+    "#print",
+    "#dump",
+    "#exit",
+)
 
 
 def _parse_directive_value(
@@ -1562,11 +1576,13 @@ def _parse_file(contents: bytes | bytearray, pos: int = 0, /) -> tuple[FileDict,
             return ret, len(contents)
 
         try:
-            keyword, new_pos = _parse_token(contents, pos)
+            keyword, keyword_end = _parse_token(contents, pos)
 
-            new_pos = _skip(contents, new_pos)
+            new_pos = _skip(contents, keyword_end)
 
-            if keyword.startswith("#"):
+            if keyword in _DIRECTIVES_WITHOUT_VALUE:
+                value, new_pos = None, keyword_end
+            elif keyword.startswith("#"):
                 value, new_pos = _parse_data_entry(contents, new_pos)
                 value, new_pos = _parse_directive_value(
                     contents, keyword, value, new_pos
@@ -1702,10 +1718,15 @@ def _parse_file_located(
 
         entry_start = pos
         try:
-            keyword, new_pos = _parse_token(contents, pos)
-            new_pos = _skip(contents, new_pos)
+            keyword, keyword_end = _parse_token(contents, pos)
+            new_pos = _skip(contents, keyword_end)
 
-            if keyword.startswith("#"):
+            if keyword in _DIRECTIVES_WITHOUT_VALUE:
+                ret.add(
+                    (*_keywords, keyword), ParsedEntry(None, entry_start, keyword_end)
+                )
+                new_pos = keyword_end
+            elif keyword.startswith("#"):
                 value, new_pos = _parse_data_entry(contents, new_pos)
                 value, new_pos = _parse_directive_value(
                     contents, keyword, value, new_pos
