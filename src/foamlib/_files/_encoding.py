@@ -811,11 +811,13 @@ def _encoded_data(
                 if keywords == ():
                     ret.append(_encoded_standalone_data_entry(v, fp, format_=format_))  # ty: ignore[invalid-argument-type]
                 else:
+                    # Only the first item can be a field, as in "uniform 300 [K]".
+                    # In "uniformValue constant 1", the 1 is just a number.
                     ret.append(
                         _encoded_data_entry(
                             v,  # ty: ignore[invalid-argument-type]
                             fp,
-                            keywords=keywords,
+                            keywords=None if i else keywords,
                             format_=format_,
                             class_=class_,
                         )

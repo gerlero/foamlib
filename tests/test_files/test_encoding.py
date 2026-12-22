@@ -6,7 +6,7 @@ from multicollections import MultiDict
 
 from foamlib import Dimensioned, DimensionSet
 from foamlib._files._encoding import encoded
-from foamlib.typing import Data, FileDict, StandaloneData, SubDict, Tensor
+from foamlib.typing import Data, DataLike, FileDict, StandaloneData, SubDict, Tensor
 
 
 def test_serialize_data() -> None:
@@ -402,3 +402,21 @@ def test_invalid_keyword_is_rejected() -> None:
 def test_reject_mapping_as_directive_value() -> None:
     with pytest.raises(TypeError, match="cannot have a mapping"):
         encoded({"#include": {}}, target=FileDict)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (("constant", 2), b"constant 2"),
+        (("constant", [2, 0, 0]), b"constant (2 0 0)"),
+        (("table", [[0, 1], [10, 2]]), b"table ((0 1) (10 2))"),
+        ((300, DimensionSet(temperature=1)), b"uniform 300.0 [0 0 0 1 0 0 0]"),
+        (2, b"uniform 2.0"),
+        ([2, 0, 0], b"uniform (2.0 0.0 0.0)"),
+    ],
+)
+def test_only_first_item_can_be_a_field(value: DataLike, expected: bytes) -> None:
+    keywords = ("boundaryField", "inlet", "uniformValue")
+    with io.BytesIO() as fp:
+        encoded(value, fp, target=Data, keywords=keywords)
+        assert fp.getvalue() == expected
