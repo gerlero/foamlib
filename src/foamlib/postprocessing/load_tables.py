@@ -1,6 +1,7 @@
 """Load OpenFOAM post-processing tables."""
 
 import json
+import math
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -93,9 +94,9 @@ class DataSource:
         Returns
         -------
         list[str]
-            List of time steps as strings.
+            List of time steps as strings, in order of increasing time.
         """
-        return sorted(self._times)
+        return sorted(self._times, key=_time_key)
 
     def postproc_folder(self, case_path: Path) -> Path:
         """Return the path to the target's base directory under postProcessing/."""
@@ -222,7 +223,7 @@ def load_tables(
                         source.add_time(item.name)
                         case_times.append((item.name, candidate))
             if case_times:
-                case_times.sort(key=lambda pair: pair[0])
+                case_times.sort(key=lambda pair: _time_key(pair[0]))
                 discovered_paths[case_path] = [path for _, path in case_times]
 
     has_multiple_times = source.time_resolved and len(source.times) > 1
@@ -280,6 +281,11 @@ def _is_float(s: str) -> bool:
     except ValueError:
         return False
     return True
+
+
+def _time_key(name: str) -> tuple[float, str]:
+    """Sort key that orders time names by their value (any other names go last)."""
+    return (float(name) if _is_float(name) else math.inf, name)
 
 
 def _discover_function_objects(
