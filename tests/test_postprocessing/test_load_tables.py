@@ -208,3 +208,35 @@ def test_load_tables_ignores_time_dirs_without_requested_file(tmp_path: Path) ->
     assert explicit_table is not None
     assert explicit_table["Fx"].tolist() == [1.0]
     assert explicit_table["timeValue"].tolist() == ["0"]
+
+
+def test_load_tables_sorts_times_by_value(tmp_path: Path) -> None:
+    """Tables are concatenated in order of time, not of the directory names."""
+    (tmp_path / "constant").mkdir()
+    (tmp_path / "system").mkdir()
+
+    times = ["0", "1e-05", "0.5", "50", "100", "1000"]
+    for time in times:
+        folder = tmp_path / "postProcessing" / "forces" / time
+        folder.mkdir(parents=True)
+        (folder / "force.dat").write_text(f"# Time Fx\n{time} 1.0\n")
+
+    listed = list_function_objects(tmp_path)["forces--force.dat"]
+    assert listed.times == times
+
+    # The times are discovered by load_tables, or already set in the source
+    for source in (functionobject(file_name="force.dat", folder="forces"), listed):
+        table = load_tables(source=source, dir_name=tmp_path)
+
+        assert table is not None
+        assert table["timeValue"].tolist() == times
+        assert table["Time"].tolist() == [float(time) for time in times]
+
+
+def test_times_with_other_names() -> None:
+    """Names that aren't numbers can still be added, and go after the times."""
+    source = functionobject(file_name="force.dat", folder="forces")
+    for time in ("latest", "10", "2", "average"):
+        source.add_time(time)
+
+    assert source.times == ["2", "10", "average", "latest"]
