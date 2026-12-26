@@ -137,3 +137,20 @@ def test_invalid_extension() -> None:
     reader = TableReader()
     with pytest.raises(ReaderNotRegisteredError):
         reader.read("invalid_file.missing_extension")
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "1,2\n3,4\n\n5,6\n",
+        "\n1,2\n3,4\n5,6\n",
+        "# comment\n1,2\n  \n3,4\n5,6\n",
+        "1,2\r\n3,4\r\n\r\n5,6\r\n",
+    ],
+)
+def test_headerless_csv_with_blank_lines(tmp_path, content: str) -> None:
+    """Blank lines must not make a headerless CSV be read as having a header."""
+    path = tmp_path / "data.csv"
+    path.write_bytes(content.encode())
+    table = TableReader().read(path)
+    assert table.values.tolist() == [[1, 2], [3, 4], [5, 6]]
