@@ -238,7 +238,10 @@ def read_csv(
     with Path(filepath).open() as f:
         first_lines = list(islice(f, 20))
 
-    non_comment_lines = [line for line in first_lines if not line.startswith("#")]
+    # Blank lines are skipped by pandas, so they must not count as data here
+    non_comment_lines = [
+        line for line in first_lines if line.strip() and not line.startswith("#")
+    ]
 
     # check if all of the lines can be converted to floats
     # assume the they are comma separated
